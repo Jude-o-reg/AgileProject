@@ -12,7 +12,14 @@ void setup() {
   pinMode(DIGITAL_PIN, INPUT);
   analogReadResolution(12);
 
+  if (!BLE.begin()) {
+    Serial.println("Starting BLE failed!");
+    while (1);
+  }
+
+  BLE.setLocalName("UNO-Q-Beacon");
   
+  Serial.println("BLE Advertisement Beacon Active...");
 }
 
 void loop() {
@@ -30,6 +37,10 @@ void loop() {
     loud = 1;
   }  
 
-
+  memcpy(advPayload, &loud, sizeof(loud)); 
+  
+  BLE.stopAdvertise();
+  BLE.setManufacturerData(0xFFFF, advPayload, sizeof(advPayload));
+  BLE.advertise();
   delay(2000);
 }
