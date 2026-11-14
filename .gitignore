@@ -1,0 +1,4 @@
+backend/.venv/
+backend/__pycache__/
+backend/sensor_data.db
+*.pyc
