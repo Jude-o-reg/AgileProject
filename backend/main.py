@@ -129,3 +129,52 @@ def get_noise_readings():
     connection.close()
 
     return readings
+
+
+@app.get("/noise/compare/{location}")
+def compare_noise_readings(location: str):
+    connection = sqlite3.connect(DATABASE)
+    connection.row_factory = sqlite3.Row
+
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT noise_db, status, timestamp
+        FROM noise_readings
+        WHERE LOWER(location) = LOWER(?)
+        ORDER BY id DESC
+        LIMIT 2
+    """, (location,))
+
+    readings = cursor.fetchall()
+
+    connection.close()
+
+    if len(readings) < 2:
+        raise HTTPException(
+            status_code=404,
+            detail="Not enough readings to compare for this location"
+        )
+
+    latest = readings[0]
+    previous = readings[1]
+
+    difference = round(
+        latest["noise_db"] - previous["noise_db"],
+        1
+    )
+
+    if difference > 1:
+        change = "louder"
+    elif difference < -1:
+        change = "quieter"
+    else:
+        change = "about the same"
+
+    return {
+        "location": location,
+        "previous_db": previous["noise_db"],
+        "latest_db": latest["noise_db"],
+        "difference_db": difference,
+        "change": change
+    }
