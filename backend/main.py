@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 import sqlite3
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 
 app = FastAPI(
     title="MTU Student Hub API",
     description="Backend API for the MTU Student Hub project",
-    version="0.3.0"
+    version="0.4.0"
 )
 
 
@@ -38,13 +38,25 @@ def create_database():
     connection.close()
 
 
+def clean_noise_value(noise_db: float):
+    # Current sensor readings are roughly 44-66 dB.
+    # Values far outside the expected range are treated as clear outliers.
+    if noise_db < 40 or noise_db > 80:
+        raise HTTPException(
+            status_code=422,
+            detail="Noise reading rejected as a clear outlier"
+        )
+
+    return round(noise_db, 1)
+
+
 def classify_noise(noise_db: float):
     if noise_db < 50:
-        return "quiet"
+        return "good"
     elif noise_db < 60:
-        return "moderate"
+        return "medium"
     else:
-        return "loud"
+        return "poor"
 
 
 create_database()
@@ -59,8 +71,10 @@ def root():
 
 @app.post("/noise")
 def add_noise_reading(reading: NoiseReading):
+    cleaned_noise = clean_noise_value(reading.noise_db)
     cleaned_location = reading.location.strip()
-    status = classify_noise(reading.noise_db)
+
+    status = classify_noise(cleaned_noise)
     timestamp = datetime.now(timezone.utc).isoformat()
 
     connection = sqlite3.connect(DATABASE)
@@ -73,7 +87,7 @@ def add_noise_reading(reading: NoiseReading):
         VALUES (?, ?, ?, ?)
         """,
         (
-            reading.noise_db,
+            cleaned_noise,
             cleaned_location,
             status,
             timestamp
@@ -86,10 +100,10 @@ def add_noise_reading(reading: NoiseReading):
     connection.close()
 
     return {
-        "message": "Noise reading stored successfully",
+        "message": "Noise reading cleaned and stored successfully",
         "data": {
             "id": reading_id,
-            "noise_db": reading.noise_db,
+            "noise_db": cleaned_noise,
             "location": cleaned_location,
             "status": status,
             "timestamp": timestamp
