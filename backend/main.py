@@ -1,4 +1,7 @@
+
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
 import sqlite3
 
 from fastapi import FastAPI, HTTPException
@@ -8,26 +11,28 @@ from pydantic import BaseModel, Field
 app = FastAPI(
     title="MTU Student Hub API",
     description="Backend API for the MTU Student Hub project",
-    version="0.4.0"
+    version="0.5.0"
 )
 
+DATABASE = Path(__file__).resolve().parent / "sensor_data.db"
 
-DATABASE = "sensor_data.db"
 
-
+# Arduino only sends 0 or 1.
+# Location is optional until the Arduino device is assigned to a room.
 class NoiseReading(BaseModel):
-    noise_db: float = Field(ge=0, le=140)
-    location: str = Field(min_length=1, max_length=100)
+    noise: Literal[0, 1]
+    location: str = Field(default="Unknown", min_length=1, max_length=100)
 
 
 def create_database():
     connection = sqlite3.connect(DATABASE)
     cursor = connection.cursor()
 
+    # Separate table so old dB readings are not deleted or mixed in.
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS noise_readings (
+        CREATE TABLE IF NOT EXISTS binary_noise_readings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            noise_db REAL NOT NULL,
+            noise INTEGER NOT NULL CHECK (noise IN (0, 1)),
             location TEXT NOT NULL,
             status TEXT NOT NULL,
             timestamp TEXT NOT NULL
@@ -38,25 +43,11 @@ def create_database():
     connection.close()
 
 
-def clean_noise_value(noise_db: float):
-    # Current sensor readings are roughly 44-66 dB.
-    # Values far outside the expected range are treated as clear outliers.
-    if noise_db < 40 or noise_db > 80:
-        raise HTTPException(
-            status_code=422,
-            detail="Noise reading rejected as a clear outlier"
-        )
-
-    return round(noise_db, 1)
-
-
-def classify_noise(noise_db: float):
-    if noise_db < 50:
-        return "good"
-    elif noise_db < 60:
-        return "medium"
-    else:
-        return "poor"
+def classify_noise(noise):
+    # Interpret the Arduino's binary output.
+    if noise == 0:
+        return "not loud"
+    return "loud"
 
 
 create_database()
@@ -64,35 +55,37 @@ create_database()
 
 @app.get("/")
 def root():
-    return {
-        "message": "MTU Student Hub backend is running"
-    }
+    return {"message": "MTU Student Hub backend is running"}
 
 
 @app.post("/noise")
 def add_noise_reading(reading: NoiseReading):
-    cleaned_noise = clean_noise_value(reading.noise_db)
-    cleaned_location = reading.location.strip()
-
-    status = classify_noise(cleaned_noise)
+    # API creates the timestamp when the reading is received.
     timestamp = datetime.now(timezone.utc).isoformat()
+
+    location = reading.location.strip()
+
+    if not location:
+        raise HTTPException(
+            status_code=422,
+            detail="Location cannot be empty"
+        )
+
+    status = classify_noise(reading.noise)
 
     connection = sqlite3.connect(DATABASE)
     cursor = connection.cursor()
 
-    cursor.execute(
-        """
-        INSERT INTO noise_readings
-        (noise_db, location, status, timestamp)
+    cursor.execute("""
+        INSERT INTO binary_noise_readings
+        (noise, location, status, timestamp)
         VALUES (?, ?, ?, ?)
-        """,
-        (
-            cleaned_noise,
-            cleaned_location,
-            status,
-            timestamp
-        )
-    )
+    """, (
+        reading.noise,
+        location,
+        status,
+        timestamp
+    ))
 
     reading_id = cursor.lastrowid
 
@@ -100,11 +93,11 @@ def add_noise_reading(reading: NoiseReading):
     connection.close()
 
     return {
-        "message": "Noise reading cleaned and stored successfully",
+        "message": "Noise reading stored successfully",
         "data": {
             "id": reading_id,
-            "noise_db": cleaned_noise,
-            "location": cleaned_location,
+            "noise": reading.noise,
+            "location": location,
             "status": status,
             "timestamp": timestamp
         }
@@ -115,12 +108,11 @@ def add_noise_reading(reading: NoiseReading):
 def get_noise_readings():
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
-
     cursor = connection.cursor()
 
     cursor.execute("""
-        SELECT id, noise_db, location, status, timestamp
-        FROM noise_readings
+        SELECT id, noise, location, status, timestamp
+        FROM binary_noise_readings
         ORDER BY id DESC
     """)
 
@@ -135,46 +127,42 @@ def get_noise_readings():
 def compare_noise_readings(location: str):
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
-
     cursor = connection.cursor()
 
+    # Get the two newest readings from the same location.
     cursor.execute("""
-        SELECT noise_db, status, timestamp
-        FROM noise_readings
+        SELECT noise, status, timestamp
+        FROM binary_noise_readings
         WHERE LOWER(location) = LOWER(?)
         ORDER BY id DESC
         LIMIT 2
     """, (location,))
 
     readings = cursor.fetchall()
-
     connection.close()
 
     if len(readings) < 2:
         raise HTTPException(
             status_code=404,
-            detail="Not enough readings to compare for this location"
+            detail="Not enough readings to compare"
         )
 
     latest = readings[0]
     previous = readings[1]
 
-    difference = round(
-        latest["noise_db"] - previous["noise_db"],
-        1
-    )
-
-    if difference > 1:
-        change = "louder"
-    elif difference < -1:
-        change = "quieter"
+    # Compare binary noise states.
+    if previous["noise"] == 0 and latest["noise"] == 1:
+        change = "became loud"
+    elif previous["noise"] == 1 and latest["noise"] == 0:
+        change = "became quiet"
     else:
-        change = "about the same"
+        change = "unchanged"
 
     return {
         "location": location,
-        "previous_db": previous["noise_db"],
-        "latest_db": latest["noise_db"],
-        "difference_db": difference,
+        "previous_noise": previous["noise"],
+        "latest_noise": latest["noise"],
+        "previous_status": previous["status"],
+        "latest_status": latest["status"],
         "change": change
     }
