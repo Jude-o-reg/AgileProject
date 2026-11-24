@@ -4,6 +4,7 @@ const int DIGITAL_PIN = 2;
 const int ANALOG_PIN = A2;
 int counter;
 uint8_t loud;
+uint16_t co2_ppm = 700;
 
 uint8_t advPayload[4];
 
@@ -22,6 +23,19 @@ void setup() {
   Serial.println("BLE Advertisement Beacon Active...");
 }
 
+void simulate_co2() {
+  if (co2_ppm <= 400 && !loud) {
+    co2_ppm += random(20);
+  } else if (co2_ppm <= 2000 && loud){
+    co2_ppm += random(-20,50);
+  } else if (co2_ppm >= 400 && !loud){
+    co2_ppm += random(-40,20);
+  } else if (co2_ppm >= 2000 && loud){
+    co2_ppm -= random(20);
+  }
+}
+
+
 void loop() {
   if (digitalRead(DIGITAL_PIN)) {
     counter++;
@@ -36,6 +50,10 @@ void loop() {
     Serial.println("It's too loud");
     loud = 1;
   }  
+
+  simulate_co2();
+
+  Serial.println(co2_ppm);
 
   memcpy(advPayload, &loud, sizeof(loud)); 
   
