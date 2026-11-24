@@ -56,9 +56,10 @@ void loop() {
   Serial.println(co2_ppm);
 
   memcpy(advPayload, &loud, sizeof(loud)); 
+  memcpy(advPayload + sizeof(loud), &co2_ppm, sizeof(co2_ppm));
   
   BLE.stopAdvertise();
   BLE.setManufacturerData(0xFFFF, advPayload, sizeof(advPayload));
   BLE.advertise();
-  delay(2000);
+  delay(1000);
 }
