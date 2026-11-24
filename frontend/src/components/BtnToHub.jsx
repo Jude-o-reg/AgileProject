@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import MicrocontrollerPage from "../pages/MicrocontrollerPage.jsx";
 
 function BtnToHub() {
     return (
@@ -12,7 +11,7 @@ function BtnToHub() {
                     Check room conditions, browse campus events and find your way around.
                 </p>
 
-                <Link to="/Data-reading" className="mt-8">
+                <Link to="/Data" className="mt-8">
                     <button className="rounded-full bg-white px-8 py-3 font-semibold text-emerald-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-emerald-50 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-300">
                         Click here
                     </button>

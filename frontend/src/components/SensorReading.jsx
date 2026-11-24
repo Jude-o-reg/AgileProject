@@ -1,21 +1,39 @@
-const LEVEL_STYLES = {
-    good: { text: 'Good', badge: 'bg-green-100 text-green-800', dot: 'bg-green-500' },
-    ok:   { text: 'OK',   badge: 'bg-amber-100 text-amber-800', dot: 'bg-amber-500' },
-    bad:  { text: 'Bad',  badge: 'bg-red-100 text-red-800',     dot: 'bg-red-500' },
-};
+// src/components/SensorReading.jsx
+import { SENSORS, LEVEL_STYLES, getLevel, getRangeText } from '../utils/SensorLevels';
+import LevelBadge from './LevelBadge';
 
-const NO_DATA = { text: 'No data', badge: 'bg-gray-100 text-gray-500', dot: 'bg-gray-400' };
+export default function SensorReading({ sensor, value }) {
+  const { label, unit, showValue } = SENSORS[sensor];
+  const level = getLevel(sensor, value);
 
-export default function SensorReading({ label, level }) {
-    const { text, badge, dot } = LEVEL_STYLES[level] ?? NO_DATA;
-
-    return (
-        <div className="flex items-center justify-between border-t border-gray-200 py-3">
-            <span className="text-gray-600">{label}</span>
-            <span className={`flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${badge}`}>
-        <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
-                {text}
-      </span>
+  return (
+    <div className="border-t border-slate-200 py-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className={showValue ? 'text-slate-600' : 'text-lg font-semibold text-slate-900'}>{label}</p>
+          {showValue && (
+            <p className="text-2xl font-semibold text-slate-900">
+              {value != null ? `${value} ${unit}` : `-- ${unit}`}
+            </p>
+          )}
         </div>
-    );
+        <LevelBadge level={level} />
+      </div>
+
+      {showValue && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['good', 'medium', 'bad'].map((l) => (
+            <span
+              key={l}
+              className={`rounded px-2 py-0.5 text-xs ${
+                l === level ? `${LEVEL_STYLES[l].badge} font-semibold` : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              {LEVEL_STYLES[l].text}: {getRangeText(sensor, l)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

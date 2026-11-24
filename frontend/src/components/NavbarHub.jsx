@@ -1,10 +1,10 @@
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 
 const links = [
-    { comp: "Room Data", reference: "/Data-reading" },
-    { comp: "Events", reference: "/EventsPage" },
-    { comp: "Map", reference: "/Map" },
+    { comp: "Room Data", reference: "/data" },
+    { comp: "Events", reference: "/events" },
+    { comp: "Map", reference: "/map" },
 ];
 
 function Navbar() {
@@ -24,11 +24,15 @@ function Navbar() {
                     <ul className="flex gap-6 text-sm font-medium text-slate-600">
                         {links.map((l) => (
                             <li key={l.comp}>
-                                <Link
+                                <NavLink
                                     to={l.reference}
-                                    className="rounded-md px-3 py-2 transition-colors hover:bg-emerald-50 hover:text-emerald-600">
+                                    className={({ isActive }) =>
+                                        `rounded-md px-3 py-2 transition-colors hover:bg-emerald-50 hover:text-emerald-600 ${
+                                            isActive ? 'bg-emerald-50 text-emerald-600' : ''
+                                        }`
+                                    }>
                                     {l.comp}
-                                </Link>
+                                </NavLink>
                             </li>
                         ))}
                     </ul>

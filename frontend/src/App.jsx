@@ -1,24 +1,24 @@
 import { Routes, Route } from 'react-router-dom';
-import MicroCont from './pages/MicrocontrollerPage.jsx';
-import MapPage from "./components/Map.jsx";
-import LayoutHome from "./components/LayoutHome.jsx";
-import EventPage from "./pages/EventsPage.jsx";
-import LayoutHub from "./components/LayoutHub.jsx";
-import EventDetails from "./pages/EventDetails.jsx";
-import MicrocontrollerPage from "./pages/MicrocontrollerPage.jsx";
-import HomePage from "./pages/Home.jsx";
+import Home from './pages/Home.jsx';
+import MicrocontrollerPage from './pages/MicrocontrollerPage.jsx';
+import MapPage from './pages/MapPage.jsx';
+import EventsPage from './pages/EventsPage.jsx';
+import EventDetails from './pages/EventDetails.jsx';
+import LayoutHome from './components/LayoutHome.jsx';
+import LayoutHub from './components/LayoutHub.jsx';
+
 function App() {
     return (
         <Routes>
             <Route element={<LayoutHome />}>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<Home />} />
             </Route>
-            <Route element={<LayoutHub />}>
-                <Route path="/Data-reading" element={<MicrocontrollerPage />} />
-                <Route path="/Map" element={<MapPage />} />
-                <Route path="/EventsPage" element={<EventPage />} />
-                <Route path="/EventDetails" element={<EventDetails />} />
 
+            <Route element={<LayoutHub />}>
+                <Route path="/data" element={<MicrocontrollerPage />} />
+                <Route path="/map" element={<MapPage />} />
+                <Route path="/events" element={<EventsPage />} />
+                <Route path="/events/:id" element={<EventDetails />} />
             </Route>
         </Routes>
     );
