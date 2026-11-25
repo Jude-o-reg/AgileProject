@@ -13,7 +13,10 @@ Usage
     python navigator.py --search theatre           # find rooms by name/number
     python navigator.py                            # interactive prompt (also writes route.html)
     python navigator.py --serve                    # local web app with start/end boxes
+<<<<<<< HEAD
     python navigator.py --serve --demo-sensors     # same, with fake noise/air readings in 3 rooms
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
 
 Room names are matched on Room_Number first ("b101", "B 101" also work), then
 on Room_Description ("Rory Gallagher Theatre"). If a room number exists on more
@@ -48,6 +51,7 @@ whichever wall is nearest the corridor (doors aren't in the data).
 import argparse
 import difflib
 import hashlib
+<<<<<<< HEAD
 import hmac
 import json
 import math
@@ -56,6 +60,13 @@ import random
 import re
 import sys
 import threading
+=======
+import json
+import math
+import os
+import re
+import sys
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
 import time
 from collections import defaultdict
 
@@ -624,6 +635,7 @@ class Router:
 
 
 # --------------------------------------------------------------------------- #
+<<<<<<< HEAD
 # Room sensors (noise + air quality) -> colours on the web map
 # --------------------------------------------------------------------------- #
 # Microcontrollers (or curl) POST readings to /api/sensors; the web page polls
@@ -788,6 +800,8 @@ def start_demo_sensors(store):
 
 
 # --------------------------------------------------------------------------- #
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
 # Output
 # --------------------------------------------------------------------------- #
 def route_steps(res):
@@ -1117,6 +1131,7 @@ PAGE_HTML = r"""<!doctype html>
   #levels button.active { background: #1f77b4; color: #fff; }
   .popup-btns { display: flex; gap: 6px; margin-top: 6px; }
   .popup-btns button { padding: 4px 8px; font-size: 12px; }
+<<<<<<< HEAD
   #modes { flex-wrap: wrap; }
   #modes button { padding: 5px 9px; font-size: 12px; }
   #modes button.active { background: #1f77b4; border-color: #1f77b4; color: #fff; }
@@ -1125,6 +1140,8 @@ PAGE_HTML = r"""<!doctype html>
                   margin: 0 4px 0 8px; vertical-align: -2px; border: 1px solid #555; }
   #legend .chip:first-child { margin-left: 0; }
   #legend .rule { color: #555; margin-top: 3px; }
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
 </style>
 </head>
 <body>
@@ -1144,6 +1161,7 @@ PAGE_HTML = r"""<!doctype html>
   <div id="status"></div>
   <div id="result"></div>
   <div class="hint">Tip: click any room on the map to set it as the start or destination.</div>
+<<<<<<< HEAD
   <div class="hint" style="margin-top:12px">Colour rooms by:</div>
   <div id="modes" class="row">
     <button data-mode="overall" class="active">Overall</button>
@@ -1153,6 +1171,8 @@ PAGE_HTML = r"""<!doctype html>
   </div>
   <div id="legend"></div>
   <div id="sensorstatus" class="hint"></div>
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
 </div>
 <div id="levels"></div>
 <datalist id="roomlist"></datalist>
@@ -1168,6 +1188,7 @@ const groups = {};          // level -> L.featureGroup (static floor plan + rout
 let currentLevel = null;
 let routeLayers = [];       // [{group, layer}] so the previous route can be removed
 
+<<<<<<< HEAD
 // ---- room sensors: colour rooms by noise / air quality ------------------------
 const LEVEL_COLOURS = { good: '#22c55e', medium: '#f59e0b', bad: '#ef4444' };
 const LEVEL_TEXT = { good: 'Good', medium: 'Medium', bad: 'Bad' };
@@ -1251,6 +1272,8 @@ document.querySelectorAll('#modes button').forEach((b) => {
   };
 });
 
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
 function showLevel(level) {
   if (currentLevel !== null && groups[currentLevel]) map.removeLayer(groups[currentLevel]);
   currentLevel = level;
@@ -1268,6 +1291,7 @@ function roomPopup(p) {
   div.appendChild(title);
   div.appendChild(document.createElement('br'));
   div.appendChild(document.createTextNode((p.n || '') + (p.n ? ' \u00b7 ' : '') + 'Level ' + p.l));
+<<<<<<< HEAD
   const reading = sensors[sensorKey(p)];
   if (reading) {
     const box = document.createElement('div');
@@ -1280,6 +1304,8 @@ function roomPopup(p) {
     });
     div.appendChild(box);
   }
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
   if (p.n) {
     const row = document.createElement('div');
     row.className = 'popup-btns';
@@ -1313,6 +1339,7 @@ async function loadFloorPlan() {
     L.geoJSON(data.corridors, { interactive: false,
       style: { color: '#e6c48f', weight: 0.5, fillColor: '#fde9c8', fillOpacity: 0.6 } }).addTo(g);
     L.geoJSON(data.rooms, {
+<<<<<<< HEAD
       style: (f) => roomStyle(f.properties),
       onEachFeature: (f, layer) => {
         roomLayers.push({ layer, props: f.properties });
@@ -1321,6 +1348,11 @@ async function loadFloorPlan() {
           return ((f.properties.d || 'Room') + ' ' + (f.properties.n || '')).trim() +
                  (r ? ' \u00b7 Noise: ' + noiseText(r) + ' \u00b7 Air: ' + airText(r) : '');
         });
+=======
+      style: (f) => ({ color: '#444', weight: 1.5, fillColor: f.properties.c, fillOpacity: 0.75 }),
+      onEachFeature: (f, layer) => {
+        layer.bindTooltip(((f.properties.d || 'Room') + ' ' + (f.properties.n || '')).trim());
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
         layer.bindPopup(() => roomPopup(f.properties));
       } }).addTo(g);
     L.geoJSON(data.stairs, { style: { color: '#c0504d', weight: 1, fillColor: '#f5b7b1',
@@ -1420,8 +1452,11 @@ $('clear').onclick = () => { clearRoute(); setField('from', ''); setField('to', 
 ['from', 'to'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') findRoute(); }));
 
 loadFloorPlan().then(() => {
+<<<<<<< HEAD
   refreshSensors();
   setInterval(refreshSensors, 5000);
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
   const q = new URLSearchParams(location.search);
   if (q.get('from') && q.get('to')) { setField('from', q.get('from')); setField('to', q.get('to')); findRoute(); }
 });
@@ -1493,18 +1528,25 @@ def route_payload(res):
             "notes": route_notes(res)}
 
 
+<<<<<<< HEAD
 def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth=True,
           demo_sensors=False):
+=======
+def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth=True):
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
     """Tiny local web app: type or click rooms in the page, get the route back as JSON."""
     import http.server
     import threading
     import urllib.parse
 
     lock = threading.Lock()
+<<<<<<< HEAD
     store = SensorStore(campus)
     if demo_sensors:
         start_demo_sensors(store)
         print("[serve] --demo-sensors: made-up readings for " + ", ".join(DEMO_ROOMS))
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
     layers_json = json.dumps(build_layers_payload(campus), separators=(",", ":")).encode()
     rooms_json = json.dumps(sorted(
         ({"number": r["number"], "desc": r["desc"], "level": r["level"]}
@@ -1521,6 +1563,7 @@ def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth
             self.send_header("Content-Type", ctype + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+<<<<<<< HEAD
             self.send_header("Access-Control-Allow-Origin", "*")      # lets the React app read the data
             self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
             self.end_headers()
@@ -1555,6 +1598,11 @@ def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth
                 return self._send(400, {"error": str(e)})
             self._send(200, {"ok": True, "updated": updated})
 
+=======
+            self.end_headers()
+            self.wfile.write(body)
+
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
         def do_GET(self):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
@@ -1564,9 +1612,12 @@ def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth
                 return self._send(200, layers_json)
             if u.path == "/api/rooms":
                 return self._send(200, rooms_json)
+<<<<<<< HEAD
             if u.path == "/api/sensors":
                 return self._send(200, {"rooms": store.snapshot(), "rules": SENSOR_RULES,
                                         "staleAfterS": STALE_AFTER})
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
             if u.path == "/api/route":
                 try:
                     a = campus.find_room(q.get("from", [""])[0])
@@ -1634,9 +1685,12 @@ def main():
     ap.add_argument("--host", default="127.0.0.1",
                     help="address for --serve; use 0.0.0.0 to allow phones on your Wi-Fi (default 127.0.0.1)")
     ap.add_argument("--no-open", action="store_true", help="don't open the map in a browser afterwards")
+<<<<<<< HEAD
     ap.add_argument("--demo-sensors", action="store_true",
                     help="with --serve: feed made-up noise/air readings into a few rooms so the "
                          "colours can be seen without hardware")
+=======
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
     args = ap.parse_args()
 
     campus = Campus(res=args.res, floor_gap=args.floor_gap, air_gap=args.air_gap)
@@ -1645,7 +1699,11 @@ def main():
         router = Router(campus, stair_cost=args.stair_cost, allow_lifts=not args.no_lifts,
                         footway_cost=args.footway_cost, outdoor_cost=args.outdoor_cost)
         serve(campus, router, host=args.host, port=args.port, open_browser=not args.no_open,
+<<<<<<< HEAD
               smooth=not args.no_smooth, demo_sensors=args.demo_sensors)
+=======
+              smooth=not args.no_smooth)
+>>>>>>> 2e29552eb48719dcf6322fa7b406b86e76e17fc9
         return
 
     if args.search:
