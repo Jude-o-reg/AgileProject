@@ -9,7 +9,4 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Local SQLite runtime databases & WAL/SHM journals
-*.db
-*.db-wal
-*.db-shm
+
