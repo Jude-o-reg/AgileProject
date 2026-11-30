@@ -1,3 +1,5 @@
+.idea/
+__pycache__/
 # Virtual environment
 .venv/
 venv/
@@ -34,3 +36,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+Docs
