@@ -303,14 +303,27 @@ def live(conn, table):
     rng = random.Random()
     sensors, heap = {}, []
     now = time.time()
+    now_utc = datetime.now(timezone.utc)
     for i, loc in enumerate(PROFILES):
-        sensors[loc] = Sensor(loc, rng)
+        p_now = loud_probability(loc, now_utc)
         last = conn.execute(
-            f'SELECT noise, co2_ppm FROM "{table}" WHERE location=? ORDER BY id DESC LIMIT 1',
+            f'SELECT noise, co2_ppm, timestamp FROM "{table}" WHERE location=? ORDER BY id DESC LIMIT 1',
             (loc,),
         ).fetchone()
-        if last:
+        recent = False
+        if last and last[2]:
+            try:
+                age_s = (now_utc - datetime.fromisoformat(last[2])).total_seconds()
+                recent = 0 <= age_s <= 120
+            except ValueError:
+                recent = False
+        if recent:
+            sensors[loc] = Sensor(loc, rng)
             sensors[loc].sync(last[1], last[0])
+        else:
+            init_loud = 1 if rng.random() < p_now else 0
+            init_co2 = round(420 + p_now * 900 + rng.uniform(-20, 40))
+            sensors[loc] = Sensor(loc, rng, co2=max(400, init_co2), loud=init_loud)
         heapq.heappush(heap, (now + i * 0.4, loc))  # stagger the three sensors
     print("Inserting live fake readings - Ctrl+C to stop.")
     try:

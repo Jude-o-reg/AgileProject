@@ -58,6 +58,7 @@ import sys
 import threading
 import time
 from collections import defaultdict
+from typing import Any
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -184,7 +185,8 @@ class Campus:
         self.W = int(math.ceil((max(xs) + margin - self.x0) / self.res))
         self.H = int(math.ceil((max(ys) + margin - self.y0) / self.res))
 
-        self.levels = sorted({to_int_level(f["properties"]["Level"]) for f in self.room_feats})
+        levels_set = {to_int_level(f["properties"]["Level"]) for f in self.room_feats}
+        self.levels = sorted(lv for lv in levels_set if lv is not None)
         self.L = len(self.levels)
         self.lidx = {lv: i for i, lv in enumerate(self.levels)}
 
@@ -229,6 +231,8 @@ class Campus:
 
         for key, fs in groups.items():
             lv = to_int_level(fs[0]["properties"]["Level"])
+            if lv is None:
+                continue
             im, dr = self._new_img()
             for f in fs:
                 self._draw_poly(dr, f["geometry"], holes=False)
@@ -257,8 +261,9 @@ class Campus:
             lv_present = {to_int_level(f["properties"]["Level"]) for f in fs}
             if len(lv_present) == 1 and bld in SINGLE_LEVEL_STAIR_BUILDINGS:
                 test = SINGLE_LEVEL_STAIR_BUILDINGS[bld]
-                target_levels = sorted({to_int_level(r["properties"]["Level"])
-                                        for r in self.room_feats if test(r["properties"])})
+                lvls_set = {to_int_level(r["properties"]["Level"])
+                            for r in self.room_feats if test(r["properties"])}
+                target_levels = sorted(lv for lv in lvls_set if lv is not None)
             else:
                 target_levels = None
             for f in fs:
@@ -435,7 +440,8 @@ class Campus:
         # prefer cells that survive an erosion (away from the wall)
         core = ndimage.binary_erosion(room["mask"], iterations=2)
         if core.any():
-            rr, cc = np.nonzero(core)
+            core_pts = np.argwhere(core)
+            rr, cc = core_pts[:, 0], core_pts[:, 1]
         r0, c0 = rr.mean(), cc.mean()
         n = np.argmin((rr - r0) ** 2 + (cc - c0) ** 2)
         return k, int(rr[n]), int(cc[n])
@@ -590,10 +596,11 @@ class Router:
         return out
 
     # ---- turn into something readable ------------------------------------- #
-    def _summarise(self, cells, a, b, cost):
+    def _summarise(self, cells, a, b, cost) -> dict[str, Any]:
         c = self.c
-        legs, total, air_m, wall_m, off_m = [], 0.0, 0.0, 0.0, 0.0
-        cur = dict(level=c.levels[cells[0][0]], pts=[cells[0]], dist=0.0, via=None)
+        legs: list[dict[str, Any]] = []
+        total, air_m, wall_m, off_m = 0.0, 0.0, 0.0, 0.0
+        cur: dict[str, Any] = dict(level=c.levels[cells[0][0]], pts=[cells[0]], dist=0.0, via=None)
         for prev, nxt in zip(cells, cells[1:]):
             if prev[0] != nxt[0]:                             # level change
                 sid = int(c.stair_id[prev[0], prev[1], prev[2]])
@@ -640,22 +647,27 @@ class Router:
 # Set the environment variable NAV_SENSOR_KEY to require an X-Sensor-Key header on
 # POSTs (do this if you start the server with --host 0.0.0.0).
 
-# Keep these in step with SENSORS in src/utils/SensorLevels.js in the React app.
+# Keep these in step with MapPage.jsx in the React app and database.py in Arduino_Database.
 SENSOR_RULES = {
-    "noise": {"good": 55},                       # dB: good up to 55, otherwise bad
-    "airQuality": {"good": 50, "medium": 100},   # AQI: good up to 50, medium up to 100, else bad
+    "noise": {"good": 0},                        # binary: 0 = not loud (good), 1 = loud (bad)
+    "airQuality": {"good": 799, "medium": 1199}, # CO2 ppm: < 800 good, 800-1199 medium, >= 1200 bad
 }
 STALE_AFTER = 15 * 60          # seconds before a reading stops counting
 SENSOR_KEY = os.environ.get("NAV_SENSOR_KEY")
 SENSOR_ROOMS = [               # the rooms that have a sensor - edit this list to add or remove rooms
     "LC0.22",                  # Student Study Space, level 0 (LCR)
     "Student Study Space@1",   # Student Study Space, level 1 (LCR) - has no room number in the data
-    "B-ATRIUM.E",              # Atrium East, level 0 (B block)
+    "B-ATRIUM.W",              # Atrium West (Overflow Canteen), level 0 (B block)
 ]
-DEMO_ROOMS = {                 # --demo-sensors: room -> (typical noise dB, typical AQI)
-    "LC0.22": (68, 72),                 # bad noise, medium air   -> red
-    "Student Study Space@1": (42, 38),  # good / good             -> green
-    "B-ATRIUM.E": (50, 85),             # good noise, medium air  -> amber
+DEMO_ROOMS = {                 # --demo-sensors: room -> (binary noise 0/1, typical CO2 ppm)
+    "LC0.22": (1, 1350),                # loud, poor CO2         -> red
+    "Student Study Space@1": (0, 520),  # quiet, good CO2        -> green
+    "B-ATRIUM.W": (0, 950),             # quiet, medium CO2      -> amber
+}
+DB_LOCATION_TO_ROOM = {
+    "le cheile ground floor": "LC0.22",
+    "le cheile first floor": "Student Study Space@1",
+    "overflow canteen": "B-ATRIUM.W",
 }
 
 
@@ -763,7 +775,7 @@ class SensorStore:
                 for f in self.FIELDS:
                     v, t = rec.get(f, (None, None))
                     age = None if t is None else int(now - t)
-                    fresh = v is not None and age <= STALE_AFTER
+                    fresh = v is not None and age is not None and age <= STALE_AFTER
                     row[f] = v if fresh else None
                     row[f + "Level"] = sensor_level(f, v) if fresh else None
                     row[f + "AgeS"] = age
@@ -779,11 +791,43 @@ def start_demo_sensors(store):
             for room, (noise, air) in DEMO_ROOMS.items():
                 try:
                     store.update_many([{"room": room,
-                                        "noise": max(0, round(noise + random.uniform(-4, 4))),
-                                        "airQuality": max(0, round(air + random.uniform(-6, 6)))}])
+                                        "noise": noise,
+                                        "airQuality": max(400, round(air + random.uniform(-40, 40)))}])
                 except (LookupError, ValueError):
                     pass          # room number not in the data: skip it
             time.sleep(10)
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def start_api_poller(store, api_url, interval=5):
+    """Poll the Arduino_Database FastAPI backend (/noise) and push latest readings to SensorStore."""
+    import urllib.request
+
+    endpoint = api_url.rstrip("/") + "/noise"
+
+    def loop():
+        while True:
+            try:
+                with urllib.request.urlopen(endpoint, timeout=3) as resp:
+                    rows = json.loads(resp.read().decode("utf-8"))
+                latest_by_room = {}
+                for row in rows:  # /noise returns newest first (ORDER BY id DESC)
+                    loc = (row.get("location") or "").strip().lower()
+                    room = DB_LOCATION_TO_ROOM.get(loc)
+                    if room and room not in latest_by_room:
+                        item = {"room": room}
+                        if row.get("noise") is not None:
+                            item["noise"] = row["noise"]
+                        if row.get("co2_ppm") is not None:
+                            item["airQuality"] = row["co2_ppm"]
+                        if len(item) > 1:
+                            latest_by_room[room] = item
+                if latest_by_room:
+                    store.update_many(list(latest_by_room.values()))
+            except Exception:
+                pass  # backend not up yet or unreachable; retry on next tick
+            time.sleep(interval)
+
     threading.Thread(target=loop, daemon=True).start()
 
 
@@ -854,9 +898,9 @@ def write_geojson(res, path):
 
 
 def plot(campus, res, path):
-    import matplotlib
+    import matplotlib  # type: ignore[import-not-found]
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    import matplotlib.pyplot as plt  # type: ignore[import-not-found]
 
     legs = res["legs"]
     lvls = sorted({l["level"] for l in legs})
@@ -951,7 +995,7 @@ def write_map(campus, res, path):
     """Interactive HTML map: one radio-button layer per floor, rooms coloured by type,
     with the route drawn on the floors it uses."""
     try:
-        import folium
+        import folium  # type: ignore[import-not-found]
     except ImportError:
         raise RuntimeError("Map output needs Folium - install it with:  pip install folium")
     from html import escape
@@ -961,7 +1005,7 @@ def write_map(campus, res, path):
     pts = [(float(lat), float(lon)) for leg in legs for lon, lat in leg["lonlat"]]   # folium: (lat, lon)
     centre = [sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)]
 
-    m = folium.Map(location=centre, zoom_start=20, max_zoom=22, tiles=None)
+    m = folium.Map(location=centre, zoom_start=20, max_zoom=22, tiles=None)  # type: ignore[arg-type]
     folium.TileLayer("OpenStreetMap", max_native_zoom=19, max_zoom=22, control=False).add_to(m)
 
     steps = route_steps(res)
@@ -1014,7 +1058,7 @@ def write_map(campus, res, path):
                 tooltip=f"{desc} {num}".strip(),
                 popup=folium.Popup(
                     f"<b>{escape(str(desc))}</b><br>{escape(str(num))}<br>Level {level}"
-                    + (f"<br><b>{role}</b>" if role else ""), max_width=200),
+                    + (f"<br><b>{role}</b>" if role else ""), max_width=200),  # type: ignore[arg-type]
             ).add_to(fg)
 
         # stairs / lifts on this floor
@@ -1069,7 +1113,7 @@ def write_map(campus, res, path):
         f"<b>{escape(a['number'])} &rarr; {escape(b['number'])}</b><br>"
         f"{res['distance']:.0f} m &middot; ~{res['seconds'] / 60:.1f} min"
         f"<ol style='padding-left:18px;margin:6px 0'>{items}</ol>{notes}</div>")
-    m.get_root().html.add_child(folium.Element(panel))
+    m.get_root().html.add_child(folium.Element(panel))  # type: ignore[attr-defined]
 
     south, north = min(p[0] for p in pts), max(p[0] for p in pts)
     west, east = min(p[1] for p in pts), max(p[1] for p in pts)
@@ -1194,9 +1238,9 @@ function roomStyle(p) {
 
 function restyleRooms() { roomLayers.forEach(({ layer, props }) => layer.setStyle(roomStyle(props))); }
 
-function noiseText(r) { return r.noiseLevel ? LEVEL_TEXT[r.noiseLevel] : 'No data'; }
+function noiseText(r) { return r.noiseLevel ? (r.noiseLevel === 'good' ? 'Not loud' : 'Loud') : 'No data'; }
 function airText(r) {
-  return r.airQualityLevel ? r.airQuality + ' AQI (' + LEVEL_TEXT[r.airQualityLevel] + ')' : 'No data';
+  return r.airQualityLevel ? r.airQuality + ' ppm (' + LEVEL_TEXT[r.airQualityLevel] + ')' : 'No data';
 }
 function ageText(r) {
   const ages = [r.noiseAgeS, r.airQualityAgeS].filter((a) => a !== null);
@@ -1208,7 +1252,27 @@ function ageText(r) {
 function renderLegend() {
   const el = $('legend');
   el.innerHTML = '';
-  if (sensorMode === 'type' || !sensorRules) return;
+  if (sensorMode === 'type') {
+    const typeItems = [
+      ['Study / social', '#6cc08b'],
+      ['Classrooms / lecture', '#e8a33d'],
+      ['Offices / staff', '#a58bd1'],
+      ['Toilets', '#7fb3d5'],
+      ['Stairs / lifts', '#f5b7b1'],
+      ['Other', '#d9d9d9'],
+    ];
+    const row = document.createElement('div');
+    typeItems.forEach(([label, col]) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.style.background = col;
+      row.appendChild(chip);
+      row.appendChild(document.createTextNode(label));
+    });
+    el.appendChild(row);
+    return;
+  }
+  if (!sensorRules) return;
   const row = document.createElement('div');
   (sensorMode === 'noise' ? ['good', 'bad'] : ['good', 'medium', 'bad']).forEach((lv) => {
     const chip = document.createElement('span');
@@ -1220,9 +1284,9 @@ function renderLegend() {
   el.appendChild(row);
   const rule = (text) => { const d = document.createElement('div'); d.className = 'rule';
                            d.textContent = text; el.appendChild(d); };
-  if (sensorMode !== 'airQuality') rule('Noise: good up to ' + sensorRules.noise.good + ' dB, otherwise bad');
-  if (sensorMode !== 'noise') rule('Air quality: good up to ' + sensorRules.airQuality.good +
-                                   ', medium up to ' + sensorRules.airQuality.medium + ' AQI, otherwise bad');
+  if (sensorMode !== 'airQuality') rule('Noise: 0 = not loud (good), 1 = loud (bad)');
+  if (sensorMode !== 'noise') rule('Air quality: good < ' + (sensorRules.airQuality.good + 1) +
+                                   ' ppm, medium up to ' + sensorRules.airQuality.medium + ' ppm, otherwise bad');
   if (sensorMode === 'overall') rule('Overall = the worse of the two');
   rule('Light grey rooms have no sensor. Blue-grey = sensor room with no recent reading.');
 }
@@ -1494,7 +1558,7 @@ def route_payload(res):
 
 
 def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth=True,
-          demo_sensors=False):
+          demo_sensors=False, api_url=None):
     """Tiny local web app: type or click rooms in the page, get the route back as JSON."""
     import http.server
     import threading
@@ -1505,6 +1569,9 @@ def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth
     if demo_sensors:
         start_demo_sensors(store)
         print("[serve] --demo-sensors: made-up readings for " + ", ".join(DEMO_ROOMS))
+    elif api_url:
+        start_api_poller(store, api_url)
+        print(f"[serve] polling sensor API at {api_url.rstrip('/')}/noise")
     layers_json = json.dumps(build_layers_payload(campus), separators=(",", ":")).encode()
     rooms_json = json.dumps(sorted(
         ({"number": r["number"], "desc": r["desc"], "level": r["level"]}
@@ -1583,7 +1650,7 @@ def serve(campus, router, host="127.0.0.1", port=5000, open_browser=True, smooth
                 return self._send(200, route_payload(res))
             self._send(404, {"error": "not found"})
 
-        def log_message(self, fmt, *args):   # quiet: only routing output is interesting
+        def log_message(self, format, *args):   # quiet: only routing output is interesting
             pass
 
     server = http.server.ThreadingHTTPServer((host, port), Handler)
@@ -1637,6 +1704,8 @@ def main():
     ap.add_argument("--demo-sensors", action="store_true",
                     help="with --serve: feed made-up noise/air readings into a few rooms so the "
                          "colours can be seen without hardware")
+    ap.add_argument("--api-url", default=os.environ.get("SENSOR_API_URL", "http://127.0.0.1:8000"),
+                    help="with --serve: Arduino_Database API base URL to poll (default: http://127.0.0.1:8000)")
     args = ap.parse_args()
 
     campus = Campus(res=args.res, floor_gap=args.floor_gap, air_gap=args.air_gap)
@@ -1645,7 +1714,7 @@ def main():
         router = Router(campus, stair_cost=args.stair_cost, allow_lifts=not args.no_lifts,
                         footway_cost=args.footway_cost, outdoor_cost=args.outdoor_cost)
         serve(campus, router, host=args.host, port=args.port, open_browser=not args.no_open,
-              smooth=not args.no_smooth, demo_sensors=args.demo_sensors)
+              smooth=not args.no_smooth, demo_sensors=args.demo_sensors, api_url=args.api_url)
         return
 
     if args.search:

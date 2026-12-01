@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-import Navigator6 as nav
+import main as nav
 
 
 class ResultMixin:
@@ -71,7 +71,7 @@ class CampusTests(unittest.TestCase):
     def test_px_and_cell_to_lonlat(self):
         campus = self.make_campus()
         x, y = campus.px(-8.53, 51.88)
-        self.assertEqual((x, y), (-100.0, -200.0))
+        self.assertEqual((x, y), (-200.0, -400.0))
         lon, lat = campus.cell_to_lonlat(0, 0, 0)
         self.assertEqual(len((lon, lat)), 2)
 
@@ -120,8 +120,8 @@ class CampusTests(unittest.TestCase):
                           "mask": np.ones((2, 2), bool), "void": True},
         }
         idx = campus.room_index()
-        self.assertIn("LC211", idx)
-        self.assertIn("LC213", idx)
+        self.assertIn("LC2.11", idx)
+        self.assertIn("LC2.13", idx)
         self.assertNotIn("VOID", idx)
 
 
@@ -229,6 +229,7 @@ class OutputTests(ResultMixin, unittest.TestCase):
                                 "properties": {}},
                    "properties": {}}
         polygon = nav.to_polygon(feature)
+        assert polygon is not None
         self.assertEqual(polygon["geometry"]["type"], "Polygon")
         self.assertIsNone(nav.to_polygon({"geometry": {"type": "Point", "coordinates": [0, 0]},
                                            "properties": {}}))
@@ -260,7 +261,7 @@ class OptionalOutputTests(ResultMixin, unittest.TestCase):
                      "No mapfiles directory")
     def test_plot(self):
         try:
-            import matplotlib
+            import matplotlib  # type: ignore[import-not-found]
         except ImportError:
             self.skipTest("matplotlib is not installed")
         campus = Mock()
@@ -281,7 +282,7 @@ class OptionalOutputTests(ResultMixin, unittest.TestCase):
         campus.stair_feats = []
         res = self.route_result()
         try:
-            import folium
+            import folium  # type: ignore[import-not-found]
         except ImportError:
             with self.assertRaises(RuntimeError):
                 nav.write_map(campus, res, "unused.html")
@@ -297,6 +298,9 @@ class ServerAndCliTests(unittest.TestCase):
         campus = Mock()
         campus.levels = [0]
         campus.rooms = {}
+        campus.room_feats = []
+        campus.map_feats = []
+        campus.stair_feats = []
         campus.find_room = Mock(side_effect=[{"number": "A101"}, {"number": "B202"}])
         router = Mock()
         router.route = Mock(return_value=None)
@@ -306,7 +310,7 @@ class ServerAndCliTests(unittest.TestCase):
 
         import http.server
         with patch.object(http.server, "ThreadingHTTPServer",
-                          return_value=server), patch("webbrowser.open"):
+                          return_value=server), patch.object(nav, "SensorStore"), patch("webbrowser.open"):
             nav.serve(campus, router, open_browser=False)
         server.serve_forever.assert_called_once()
         server.server_close.assert_called_once()

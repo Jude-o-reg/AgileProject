@@ -1,9 +1,9 @@
 // src/utils/SensorLevels.js
 export const SENSORS = {
-  // Noise is shown as Good / Bad only (no numbers). Bad above the "good" limit.
-  noise: { label: 'Noise level', unit: 'dB', good: 55, showValue: false },
-  // Air quality keeps three levels and shows its figures.
-  airQuality: { label: 'Air quality', unit: 'AQI', good: 50, medium: 100, showValue: true },
+  // Noise is shown as Good / Bad only (no numbers). 0 = quiet (good), 1 = loud (bad).
+  noise: { label: 'Noise level', unit: '', good: 0, showValue: false },
+  // Air quality (CO2 ppm) keeps three levels and shows its figures.
+  airQuality: { label: 'Air quality', unit: 'ppm', good: 799, medium: 1199, showValue: true },
 };
 
 export const LEVEL_STYLES = {
@@ -26,9 +26,10 @@ export function getLevel(sensor, value) {
 // "Up to 50 AQI", "51–100 AQI", "Over 100 AQI" (only used for sensors that show figures)
 export function getRangeText(sensor, level) {
   const { unit, good, medium } = SENSORS[sensor];
-  if (level === 'good') return `Up to ${good} ${unit}`;
-  if (level === 'medium') return `${good + 1}–${medium} ${unit}`;
-  return `Over ${medium ?? good} ${unit}`;
+  const suffix = unit ? ` ${unit}` : '';
+  if (level === 'good') return `Under ${good + 1}${suffix}`;
+  if (level === 'medium') return `${good + 1}–${medium}${suffix}`;
+  return `${(medium ?? good) + 1}+${suffix}`;
 }
 
 const NOISE_TEXT = {

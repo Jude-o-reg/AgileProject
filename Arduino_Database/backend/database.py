@@ -18,7 +18,13 @@ def get_default_db_path() -> Path:
     env_path = os.environ.get("SENSOR_DB_PATH")
     if env_path:
         return Path(env_path).expanduser().resolve()
-    return Path(__file__).resolve().parent / DEFAULT_DB_FILENAME
+    return Path(
+        os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "data",
+            DEFAULT_DB_FILENAME,
+        )
+    )
 
 
 def resolve_db_path(db_path: Path | str | None = None) -> Path:

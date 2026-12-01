@@ -1,4 +1,4 @@
-import { events } from '../data/events';
+import { events } from '../data/Events';
 import EventCard from '../components/EventCard';
 
 export default function EventsPage() {

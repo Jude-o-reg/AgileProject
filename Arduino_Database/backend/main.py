@@ -10,6 +10,7 @@ import threading
 from typing import AsyncIterator, Literal
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from BT_receiver import get_ble_receiver
@@ -85,6 +86,13 @@ app = FastAPI(
     description="Backend API for the MTU Student Hub project (Noise + CO2 BLE Sensor Hub)",
     version="0.6.0",
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
