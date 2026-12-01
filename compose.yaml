@@ -1,0 +1,40 @@
+services:
+  backend:
+    build: ./Arduino_Database
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./Arduino_Database/data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  navigator:
+    build: ./Frontend/Navigator
+    ports:
+      - "5000:5000"
+    environment:
+      - SENSOR_API_URL=http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  website:
+    build: ./Frontend/Website
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+      - navigator
+  fake-sensors:
+    build: ./Arduino_Database
+    command: ["python", "fake_sensor_data.py", "live", "--db", "data/sensor_data.db"]
+    volumes:
+      - ./Arduino_Database/data:/app/data
+    depends_on:
+      backend:
+        condition: service_healthy

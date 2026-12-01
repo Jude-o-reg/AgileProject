@@ -1,0 +1,13 @@
+__pycache__
+*.py[cod]
+.venv
+venv
+.pytest_cache
+test_*.py
+fake_sensor_data.py
+data/*.db-shm
+data/*.db-wal
+.env
+.git
+Dockerfile
+.dockerignore
