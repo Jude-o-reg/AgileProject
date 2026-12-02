@@ -13286,7 +13286,7 @@
                 "Room_Number": "LC1.12",
                 "Room_Description": "Classroom",
                 "Block": "LCR",
-                "Level": "0"
+                "Level": "1"
             },
             "geometry": {
                 "type": "LineString",
@@ -26634,7 +26634,7 @@
                 "fid": "424",
                 "Room_Description": "Classroom",
                 "Block": "LCR",
-                "Level": "0"
+                "Level": "1"
             },
             "geometry": {
                 "type": "LineString",
