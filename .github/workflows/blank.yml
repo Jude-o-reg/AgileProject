@@ -1,0 +1,82 @@
+# This is a basic workflow to help you get started with Actions
+
+name: CI
+on:
+ push:
+    branches: [main]
+
+jobs:
+  # ==========================================
+  # 1. TESTING (Python Unit Tests + Arduino)
+  # ==========================================
+  test:
+    name: Testing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Run test suite script
+        run: |
+          chmod +x ./scripts/run_tests.sh
+          ./scripts/run_tests.sh
+
+  # ==========================================
+  # 2. STAGING (Build & Health Verification)
+  # ==========================================
+  staging:
+    name: Staging Verification
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker Compose stack
+        run: docker compose -f compose.yaml build
+
+      - name: Start services in detached mode
+        run: docker compose -f compose.yaml up -d
+
+      - name: Verify service endpoints
+        run: |
+          echo "Waiting for services to initialize..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health >/dev/null && \
+               curl -sf http://localhost:5000/ >/dev/null && \
+               curl -sf http://localhost:5173/ >/dev/null; then
+              echo "All services (Backend :8000, Navigator :5000, Website :5173) are healthy!"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for staging services to respond."
+          docker compose -f compose.yaml logs
+          exit 1
+
+      - name: Tear down staging environment
+        if: always()
+        run: docker compose -f compose.yaml down -v
+
+  # ==========================================
+  # 3. DEPLOYMENT (Production)
+  # ==========================================
+  deploy:
+    name: Production Deployment
+    runs-on: ubuntu-latest
+    needs: staging
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy stack with Docker Compose
+        run: docker compose -f compose.yaml up -d --build

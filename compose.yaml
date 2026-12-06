@@ -32,6 +32,7 @@ services:
     depends_on:
       - backend
       - navigator
+
   fake-sensors:
     build: ./Arduino_Database
     command: ["python", "fake_sensor_data.py", "live", "--db", "data/sensor_data.db"]
