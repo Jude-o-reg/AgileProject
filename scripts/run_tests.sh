@@ -9,6 +9,7 @@
 # Environment overrides:
 #   ARDUINO_FQBN   board to compile for   (default: arduino:zephyr:unoq)
 #   ARDUINO_CORE   core to install        (default: arduino:zephyr)
+#   SKIP_PIP=1     skip pip install       (useful when local venv is already set up)
 
 set -euo pipefail
 
@@ -17,17 +18,31 @@ ARDUINO_FQBN="${ARDUINO_FQBN:-arduino:zephyr:unoq}"
 ARDUINO_CORE="${ARDUINO_CORE:-arduino:zephyr}"
 TARGET="${1:-all}"
 
+if [[ -n "${PYTHON_BIN:-}" ]]; then
+  :
+elif [[ -x "$ROOT/.venv/Scripts/python.exe" ]]; then
+  PYTHON_BIN="$ROOT/.venv/Scripts/python.exe"
+elif [[ -x "$ROOT/.venv/bin/python" ]]; then
+  PYTHON_BIN="$ROOT/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN="python3"
+else
+  PYTHON_BIN="python"
+fi
+
 run_python_tests() {
-  echo "==> Installing Python dependencies"
-  python -m pip install --upgrade pip
-  pip install -r "$ROOT/Arduino_Database/requirements.txt"
-  pip install -r "$ROOT/Frontend/Navigator/requirements.txt"
+  if [[ "${SKIP_PIP:-0}" != "1" ]]; then
+    echo "==> Installing Python dependencies ($PYTHON_BIN)"
+    "$PYTHON_BIN" -m pip install --upgrade pip
+    (cd "$ROOT" && "$PYTHON_BIN" -m pip install -r "Arduino_Database/requirements.txt")
+    (cd "$ROOT" && "$PYTHON_BIN" -m pip install -r "Frontend/Navigator/requirements.txt")
+  fi
 
   echo "==> Backend / BLE / database tests"
-  (cd "$ROOT/Arduino_Database/backend" && python -m unittest test_integration -v)
+  (cd "$ROOT/Arduino_Database/backend" && "$PYTHON_BIN" -m unittest test_integration -v)
 
   echo "==> Navigator tests"
-  (cd "$ROOT/Frontend/Navigator" && python -m unittest test_main -v)
+  (cd "$ROOT/Frontend/Navigator" && "$PYTHON_BIN" -m unittest test_main -v)
 }
 
 run_arduino_tests() {
