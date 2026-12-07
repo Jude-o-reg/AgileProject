@@ -1,8 +1,7 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
+
 on:
- push:
+  push:
     branches: [main]
 
 jobs:
@@ -68,7 +67,7 @@ jobs:
         run: docker compose -f compose.yaml down -v
 
   # ==========================================
-  # 3. DEPLOYMENT (Production)
+  # 3. DEPLOYMENT (Production via SSH)
   # ==========================================
   deploy:
     name: Production Deployment
@@ -76,8 +75,13 @@ jobs:
     needs: staging
     environment: production
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Deploy stack with Docker Compose
-        run: docker compose -f compose.yaml up -d --build
+      - name: Deploy stack to production server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            cd /path/to/your/project
+            git pull origin main
+            docker compose -f compose.yaml up -d --build
